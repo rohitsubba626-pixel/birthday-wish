@@ -59,7 +59,7 @@ function sprite(text,color,icon){
 }
 
 function build(name){
-  const msg={bday:'Happy birthday '+name,love:'I love you',mean:'You mean so much to me',forever:'Forever'};
+    const msg={bday:'Happy birthday '+name+' ❤️',love:'Stay happy always 💖',mean:'You are so special to me ❤️',forever:''};
   const col={w:'#fff',p:'#ff7eb6',pp:'#ffb2d6'},sp={};
   for(const k in msg)for(const c in col)sp[k+c]=sprite(msg[k],col[c],k==='forever'?sparkHeart:null);
   sp.spark=sprite('',null,sparkHeart);sp.rev=sprite('',null,revolving);
