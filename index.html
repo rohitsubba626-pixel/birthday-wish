@@ -125,7 +125,7 @@ function music(){
   song.play().catch(()=>{song=null;musicBox()});
 }
 $('go').onclick=()=>{
-  const name=$('name').value.trim()||'My Love';
+  const name=$('name').value.trim();if(!name){$('name').focus();return}
   try{music()}catch(e){}
   build(name);$('start').hidden=true;$('mute').hidden=false;
   t0=performance.now();requestAnimationFrame(frame);
