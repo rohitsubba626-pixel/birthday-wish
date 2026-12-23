@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A birthday wish for you</title>
+<meta name="claude:search" content="An animated birthday greeting. Enter a name, tap start, and fly through pink and white hearts and birthday messages in 3D with a music box tune.">
+<style>
+:root{--bg:#000;--pink:#ff7eb6;--pale:#ffb2d6;--ink:#fff;color-scheme:dark;box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Georgia,"Times New Roman",serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;background:radial-gradient(circle,#2a0620,#000 75%)}
+#start{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:0 24px;box-sizing:border-box;text-align:center}
+h1{margin:0;font-size:clamp(2rem,9vw,3.6rem);color:var(--pale);text-shadow:0 0 24px #ff3cbe}
+input,button{font:bold 1.15rem Georgia,serif;border-radius:40px;padding:14px 24px;width:min(100%,320px);box-sizing:border-box;text-align:center}
+input{background:#1b0715;color:var(--ink);border:2px solid var(--pink)}
+button{background:var(--pink);color:#2a0620;border:0;cursor:pointer;box-shadow:0 0 28px #ff3cbe99}
+input:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+#mute{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:auto;font-size:.9rem;padding:9px 16px;opacity:.75}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Birthday animation"></canvas>
+<div id="start">
+  <h1>Someone has a birthday</h1>
+  <input id="name" maxlength="24" placeholder="Enter your name" aria-label="Your name">
+  <button id="go">Start birthday 💖</button>
+</div>
+<button id="mute" hidden>Mute music</button>
+<script>
+const $=id=>document.getElementById(id),cv=$('c'),g=cv.getContext('2d');
+const SPEED=2.5,LEN=70,LOOP=19.4,TAU=Math.PI*2;
+const rand=(a,b)=>a+Math.random()*(b-a);
+let W,H,F,items=[],stars=[],t0=0;
+function size(){const d=Math.min(devicePixelRatio||1,1.5);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);F=Math.max(W*.9,H*.6)}
+addEventListener('resize',size);size();
+
+function heart(c,x,y,s){
+  c.beginPath();
+  for(let i=0;i<=60;i++){const a=i/60*TAU,px=16*Math.sin(a)**3,py=-(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a));c.lineTo(x+px*s/34,y+py*s/34)}
+  const gr=c.createLinearGradient(0,y-s/2,0,y+s/2);gr.addColorStop(0,'#ff7096');gr.addColorStop(1,'#ee4670');
+  c.fillStyle=gr;c.fill();
+  c.fillStyle='#ffc8d788';c.beginPath();c.ellipse(x-s*.23,y-s*.3,s*.15,s*.12,0,0,TAU);c.fill();
+}
+function sparkle(c,x,y,r){c.fillStyle='#ffe046';c.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4-Math.PI/2,q=i%2?r*.28:r;c.lineTo(x+q*Math.cos(a),y+q*Math.sin(a))}c.fill()}
+function sparkHeart(c,x,y,s){heart(c,x+s*.46,y+s*.55,s*.62);sparkle(c,x+s*.8,y+s*.2,s*.17);sparkle(c,x+s*.16,y+s*.28,s*.1);sparkle(c,x+s*.84,y+s*.78,s*.08)}
+function revolving(c,x,y,s){c.strokeStyle='#ffd6e6';c.lineWidth=s*.055;c.beginPath();c.ellipse(x+s*.5,y+s*.57,s*.44,s*.21,0,0,TAU);c.stroke();heart(c,x+s*.3,y+s*.64,s*.4);heart(c,x+s*.66,y+s*.38,s*.46)}
+
+// Each sprite is drawn once with its glow baked in.
+function sprite(text,color,icon){
+  const S=110,P=30,cn=document.createElement('canvas'),c=cn.getContext('2d'),font=`bold ${S}px Georgia,"Times New Roman",serif`;
+  c.font=font;
+  const tw=text?c.measureText(text).width:0,iw=icon?S:0;
+  cn.width=Math.ceil(tw+iw+(text&&icon?14:0))+P*2;cn.height=S*1.2+P*2;
+  c.shadowColor='#ff3cbe';c.shadowBlur=22;
+  if(text){c.font=font;c.textBaseline='middle';c.fillStyle=color;c.fillText(text,P,cn.height/2);c.shadowBlur=6;c.fillText(text,P,cn.height/2)}
+  if(icon)icon(c,P+(text?tw+14:0),P+S*.1,S);
+  return cn;
+}
+
+function build(name){
+  const msg={bday:'Happy birthday '+name,love:'I love you',mean:'You mean so much to me',forever:'Forever'};
+  const col={w:'#fff',p:'#ff7eb6',pp:'#ffb2d6'},sp={};
+  for(const k in msg)for(const c in col)sp[k+c]=sprite(msg[k],col[c],k==='forever'?sparkHeart:null);
+  sp.spark=sprite('',null,sparkHeart);sp.rev=sprite('',null,revolving);
+  const kinds=[['bday',.22],['love',.24],['mean',.2],['forever',.17],['spark',.08],['rev',.09]];
+  const placed=[];items=[];
+  for(let n=0;n<40000&&items.length<340;n++){
+    let r=Math.random(),k=kinds.find(q=>(r-=q[1])<0)?.[0]||'rev';
+    const icon=k==='spark'||k==='rev',s=icon?sp[k]:sp[k+(Math.random()<.55?'w':'p')];
+    const h=icon?rand(.22,.45):rand(.2,.46),x=rand(-16,16),y=rand(-10,10),z=rand(.5,LEN);
+    const hw=h*s.width/s.height/2*1.1+.08,hh=h/2*1.3+.06;
+    if(placed.some(q=>{let d=Math.abs(z-q[2]);d=Math.min(d,LEN-d);const gr=.45+.02*d;return Math.abs(x-q[0])<(hw+q[3])*gr&&Math.abs(y-q[1])<(hh+q[4])*gr}))continue;
+    placed.push([x,y,z,hw,hh]);items.push({s,x,y,z,h,ph:rand(0,TAU)});
+  }
+  for(const [t,k,x,y,h] of [[1.2,'meanp',.35,-.22,.5],[9.2,'lovew',-.3,.25,.48],[11,'lovepp',.45,-.28,.55],[12.8,'bdayp',-.4,.22,.5],[14.6,'meanp',.3,.3,.46],[16.4,'bdayw',-.25,-.26,.52],[18.2,'meanpp',.4,.18,.48]]){
+    const s=sp[k],a=s.width/s.height;
+    items.push({s,x:x+x*a*h*.9+rand(-.15,.15)*a*h,y,z:SPEED*t+1.3,h,ph:0,fixed:true});
+  }
+  stars=Array.from({length:160},()=>[rand(-14,14),rand(-10,10),rand(0,LEN)]);
+}
+
+const ease=(x,a,b)=>{const u=Math.min(Math.max((x-a)/(b-a),0),1);return u*u*(3-2*u)};
+function frame(now){
+  const t=(now-t0)/1000,tl=t%LOOP;
+  const A=ease(tl,2.6,3.6)*(1-ease(tl,7.4,8.4));
+  const yaw=.04*Math.sin(.7*t)+A*.55*Math.sin(.9*(tl-2.7)+.3);
+  const pit=.03*Math.sin(.5*t+1)+A*.32*Math.sin(.7*(tl-2.7)+1);
+  const roll=.02*Math.sin(.4*t)+A*.16*Math.sin(.55*tl);
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pit),sp=Math.sin(pit),cr=Math.cos(roll),sr=Math.sin(roll);
+  const rot=(x,y,z)=>{const x1=cy*x+sy*z,z1=-sy*x+cy*z,y2=cp*y-sp*z1,z2=sp*y+cp*z1;return[cr*x1-sr*y2,sr*x1+cr*y2,z2]};
+  const wrap=z=>((z%LEN)+LEN)%LEN;
+  g.globalCompositeOperation='source-over';g.globalAlpha=1;g.clearRect(0,0,W,H);
+  g.globalCompositeOperation='lighter';g.fillStyle='#fff';
+  for(const [x,y,z] of stars){const zr=wrap(z-SPEED*t),p=rot(x,y,zr);if(p[2]<.3)continue;g.globalAlpha=.8*Math.min(1,(LEN-zr)/12);g.fillRect(W/2+F*p[0]/p[2],H/2+F*p[1]/p[2],1.5,1.5)}
+  const list=items.map(it=>[it.fixed?it.z-SPEED*tl:wrap(it.z-SPEED*t),it]).filter(q=>q[0]>.25&&q[0]<LEN).sort((a,b)=>b[0]-a[0]);
+  for(const [zr,it] of list){
+    const p=rot(it.x,it.y+.12*Math.sin(1.3*t+it.ph),zr);if(p[2]<.12)continue;
+    const h=F*it.h/p[2],w=h*it.s.width/it.s.height,u=W/2+F*p[0]/p[2],v=H/2+F*p[1]/p[2];
+    if(h<2||u+w/2<0||u-w/2>W||v+h/2<0||v-h/2>H)continue;
+    g.globalAlpha=Math.min(1,(LEN-zr)/12)*Math.min(1,(zr-.25)/.35);
+    g.save();g.translate(u,v);g.rotate(roll);g.drawImage(it.s,-w/2,-h/2,w,h);g.restore();
+  }
+  requestAnimationFrame(frame);
+}
+
+// Music: song.mp3 beside this page if present, otherwise a music box "Happy Birthday".
+let ac,vol,song,muted=false;
+function musicBox(){
+  const tune=[[0,.75],[0,.25],[2,1],[0,1],[5,1],[4,2],[0,.75],[0,.25],[2,1],[0,1],[7,1],[5,2],[0,.75],[0,.25],[12,1],[9,1],[5,1],[4,1],[2,1],[10,.75],[10,.25],[9,1],[5,1],[7,1],[5,3]];
+  let at=ac.currentTime+.1;
+  (function play(){
+    for(const [n,b] of tune){
+      const o=ac.createOscillator(),e=ac.createGain();o.type='triangle';o.frequency.value=392*2**(n/12);
+      e.gain.setValueAtTime(.0001,at);e.gain.exponentialRampToValueAtTime(.3,at+.02);e.gain.exponentialRampToValueAtTime(.0001,at+b*.5+.35);
+      o.connect(e).connect(vol);o.start(at);o.stop(at+b*.5+.4);at+=b*.5;
+    }
+    at+=1;setTimeout(play,(at-ac.currentTime-.5)*1000);
+  })();
+}
+function music(){
+  const AC=window.AudioContext||window.webkitAudioContext;
+  ac=new AC();ac.resume();vol=ac.createGain();vol.connect(ac.destination);
+  song=new Audio('song.mp3');song.loop=true;
+  song.play().catch(()=>{song=null;musicBox()});
+}
+$('go').onclick=()=>{
+  const name=$('name').value.trim()||'My Love';
+  try{music()}catch(e){}
+  build(name);$('start').hidden=true;$('mute').hidden=false;
+  t0=performance.now();requestAnimationFrame(frame);
+};
+$('name').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
+$('mute').onclick=()=>{muted=!muted;if(song)song.muted=muted;if(vol)vol.gain.value=muted?0:1;$('mute').textContent=muted?'Play music':'Mute music'};
+</script>
+</body>
+</html>
